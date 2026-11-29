@@ -21,15 +21,6 @@ QRZ.com nötig.
 | `docs/` | Handbücher (PDF, deutsch und englisch) |
 | `logo/` | Logo |
 
-**Neue Version veröffentlichen:** Versionsnummer erhöhen, bauen, unter *Releases* ein
-Tag wie `v0.10` anlegen und die Dateien anhängen. Das Repository muss öffentlich sein,
-damit die Updateprüfung funktioniert (voreingestellt: `DM2HEY/QRZ_Viewer`).
-
-**Android-Signatur:** Test-APKs tragen den Schlüssel des Rechners, der sie gebaut hat.
-Damit sich Updates über die alte App installieren lassen, die APKs für Releases immer
-auf demselben Rechner bauen. Die APKs aus GitHub Actions haben bei jedem Lauf einen
-anderen Schlüssel.
-
 ## English
 
 QRZ Viewer shows QRZ.com data (XML interface) for a callsign, checks German callsigns
@@ -44,10 +35,4 @@ A QRZ.com XML subscription is needed for the full data. The user interface is in
 | `docs/` | User manuals (PDF, German and English) |
 | `logo/` | Logo |
 
-**Publishing a new version:** raise the version number, build, create a tag such as
-`v0.10` under *Releases* and attach the files. The repository must be public for the
-update check (preset: `DM2HEY/QRZ_Viewer`).
 
-**Android signing:** debug APKs carry the key of the computer that built them. Build
-release APKs on the same computer so updates install over the old app. APKs from
-GitHub Actions get a different key on every run.
