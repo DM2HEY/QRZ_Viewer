@@ -1,0 +1,11 @@
+*.exe
+*.apk
+*.jks
+*.keystore
+config.json
+__pycache__/
+android/.gradle/
+android/.idea/
+android/build/
+android/app/build/
+android/local.properties
