@@ -1,0 +1,34 @@
+QRZ Viewer 0.9 für Android - Entwickler: DM2HEY
+================================================
+Dies ist das Projekt mit Quellcode. Die APK wird damit gebaut.
+
+Zwei Varianten
+  modern  "Android"      ab Android 8.0   Kennung de.ov.qrzviewer
+  old     "Android_old"  ab Android 5.0   Kennung de.ov.qrzviewer.old
+  Android_old wurde nicht auf alten Geräten erprobt.
+
+APK bauen mit Android Studio (https://developer.android.com/studio)
+  1. ZIP entpacken, in Android Studio "Open" und den Ordner "android" wählen.
+  2. Gradle-Abgleich abwarten. Die passenden Versionen (Gradle 9.5.1,
+     Android-Plugin 8.13.2) sind eingetragen. Angebotene Upgrades von Gradle
+     oder des Plugins NICHT ausführen.
+  3. Menü Build -> "Build APK(s)" bzw. unten "Terminal" öffnen und eingeben:
+        gradlew assembleDebug            (falls gradlew vorhanden ist)
+     Gebaut werden beide Varianten, wenn im Fenster "Build Variants" nichts
+     anderes gewählt ist; sonst dort modernDebug bzw. oldDebug wählen und
+     erneut bauen.
+  4. Ergebnis:
+        app/build/outputs/apk/modern/debug/QRZViewer-0.9-modern-debug.apk
+        app/build/outputs/apk/old/debug/QRZViewer-0.9-old-debug.apk
+
+Installieren
+  APK auf das Gerät kopieren, antippen und die Installation aus dieser Quelle
+  erlauben. Eine auf einem anderen Rechner gebaute Test-APK lässt sich nicht
+  als Update darüber installieren: dann vorher deinstallieren.
+
+Bedienung
+  Siehe die Handbücher im Ordner "docs".
+
+Oberfläche ändern
+  app/src/main/assets wird mit tools/make_assets.py aus windows/web erzeugt
+  (auch die Dateien in app/src/old/assets).

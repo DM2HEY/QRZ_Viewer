@@ -1,0 +1,31 @@
+plugins { id "com.android.application" }
+
+// Dateiname der APK, z. B. QRZViewer-0.9-modern-debug.apk
+base { archivesName = "QRZViewer-0.9" }
+
+android {
+    namespace "de.ov.qrzviewer"
+    compileSdk 34
+    defaultConfig {
+        applicationId "de.ov.qrzviewer"
+        targetSdk 34
+        versionCode 9
+        versionName "0.9"
+    }
+    flavorDimensions "geraet"
+    productFlavors {
+        // "Android": ab Android 8.0
+        modern {
+            dimension "geraet"
+            minSdk 26
+        }
+        // "Android_old": ab Android 5.0; eigene Kennung, beide Apps können nebeneinander liegen.
+        // Die Dateien in src/old/assets ersetzen die gleichnamigen aus src/main/assets.
+        old {
+            dimension "geraet"
+            minSdk 21
+            applicationIdSuffix ".old"
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

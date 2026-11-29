@@ -1,0 +1,21 @@
+@media (max-width:640px){
+  header{flex-wrap:wrap;gap:8px;padding:8px 10px;position:static}
+  .brand{flex:1}
+  #search{order:3;flex:1 1 100%;min-width:0;max-width:100%;margin:0}
+  #call{width:0}
+  main{padding:10px}
+  #bar{padding:8px 10px 0}
+  nav{margin-left:0}
+  h1{font-size:30px}
+  #photoBtn,#photo{max-width:100%}
+  .row{grid-template-columns:1fr 1fr}
+}
+@media (max-width:640px){
+  #search #call{flex:1}
+  #openSettings{white-space:nowrap}
+}
+#udpInfo{flex-basis:100%}
+#udpInfo:empty{display:none}
+@media (max-width:480px){
+  .row.even{grid-template-columns:1fr}
+}

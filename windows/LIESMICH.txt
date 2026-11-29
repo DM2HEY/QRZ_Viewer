@@ -1,0 +1,67 @@
+QRZ Viewer 0.9
+==============
+Entwickler: DM2HEY
+
+Start
+  QRZViewer.exe doppelklicken (Windows 10/11, 64 Bit). Keine Installation nötig.
+  Die Oberfläche öffnet sich als eigenes Fenster in Edge (sonst Chrome oder
+  Standardbrowser). Nach dem Schließen des Fensters beendet sich das Programm
+  nach etwa 15 Sekunden selbst.
+  Beim Aktualisieren zuerst das alte Fenster schliessen und 15 Sekunden warten.
+  Die Einstellungen bleiben erhalten.
+
+Windows-Warnung
+  Die Datei ist nicht digital signiert und neu, Windows kennt sie nicht.
+  - Blaues Fenster "Der Computer wurde durch Windows geschützt" (SmartScreen):
+    "Weitere Informationen" -> "Trotzdem ausführen". Alternativ vor dem
+    Entpacken: Rechtsklick auf die ZIP -> Eigenschaften -> "Zulassen".
+  - Meldet der Virenschutz einen Fund mit Bedrohungsnamen: Virenschutz nicht
+    abschalten. Datei als mögliche Fehlerkennung bei Microsoft einreichen:
+    https://www.microsoft.com/en-us/wdsi/filesubmission
+
+Einrichten
+  Einstellungen: QRZ.com-Benutzername, Passwort, optional eigener Locator.
+  "Speichern und testen" prüft die Anmeldung.
+  Für vollständige Daten verlangt QRZ.com ein XML-Abonnement.
+
+UDP-Log-Autosuche
+  Adresse und Port in den Einstellungen wählen (Vorgabe 127.0.0.1:2333), dann
+  im Hauptfenster den Haken setzen. Im Logbuch dieselbe Adresse und denselben
+  Port als UDP-Ziel eintragen. Erkannt werden:
+    - WSJT-X / JTDX (Meldungen "QSO Logged" und "Logged ADIF")
+    - ADIF-Text per UDP
+    - N1MM-XML (contactinfo), wie ihn N1MM+ sendet
+  Ein Port kann meist nur von einem Programm benutzt werden. Bei Empfang aus
+  dem Netzwerk muss die Windows-Firewall den Zugriff erlauben.
+
+Neu in 0.9
+  - UDP-Weiterleitung: empfangene Pakete unverändert an ein zweites Ziel.
+  - MQTT: Rufzeichen, Frequenz, Betriebsart, Entfernung und Mode jedes per
+    UDP empfangenen QSOs an einen MQTT-Server senden.
+  - Anzeige der eigenen IP-Adresse in den Einstellungen.
+  - Updateprüfung über GitHub (voreingestellt: DM2HEY/QRZ_Viewer).
+  - Neues Logo.
+  Ausführliche Anleitung: PDF-Handbuch (deutsch und englisch).
+
+Speicherorte
+  Einstellungen:  %APPDATA%\QRZViewer\config.json (Passwort DPAPI-verschlüsselt)
+  Kartenkacheln:  %LOCALAPPDATA%\QRZViewer\tiles
+
+Hinweise
+  - Bilder: Das Hauptbild steht oben, alle weiteren in der Biografie.
+  - BNetzA: Deutsche Rufzeichen (DA-DR) werden zusätzlich im Verzeichnis der
+    Bundesnetzagentur geprüft. Grüner Haken = eingetragen, rotes Kreuz = nicht
+    eingetragen, Fragezeichen = Prüfung nicht möglich. Ein Klick auf das Feld
+    öffnet die Abfrage dort. Findet QRZ.com nichts, wird der Eintrag der
+    Bundesnetzagentur angezeigt.
+    Bei einer nicht auswertbaren Antwort liegt die Seite zur Fehlersuche in
+    %LOCALAPPDATA%\QRZViewer\bnetza-antwort.html
+  - Verlauf löschen: Einstellungen -> "Verlauf löschen".
+  - Lupe (neben "Abfragen"): Freitextsuche nach Name/Adresse oder in den
+    Biografien. Die Treffer erscheinen auf der Webseite von QRZ.com im
+    Browser; dafür dort anmelden. Die XML-Schnittstelle bietet das nicht.
+  - Skripte in Biografien werden aus Sicherheitsgründen nicht ausgeführt.
+  - Karte: OpenStreetMap.
+
+Selbst bauen (Go ab 1.24, https://go.dev/dl/)
+  build.bat ausführen.

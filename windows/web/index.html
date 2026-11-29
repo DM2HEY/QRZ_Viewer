@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" id="themeColor" content="#ffffff">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QRZ Viewer</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><img src="icon.svg" alt=""><div>QRZ Viewer<small title="Entwickler">DM2HEY</small></div></div>
+  <form id="search" autocomplete="off">
+    <input id="call" placeholder="Rufzeichen, z. B. DL1ABC" maxlength="20" spellcheck="false" aria-label="Rufzeichen">
+    <button class="primary" id="go">Abfragen</button>
+    <button type="button" id="openFind" title="Freitextsuche bei QRZ.com (Name, Adresse, Biografie)" aria-label="Freitextsuche bei QRZ.com">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
+    </button>
+  </form>
+  <button id="openSettings" title="Einstellungen">⚙ Einstellungen</button>
+</header>
+<div id="bar">
+  <label class="udp"><input type="checkbox" id="udpOn"> UDP-Log-Autosuche</label>
+  <span id="udpState" role="status"></span>
+  <span id="udpInfo" role="status"></span>
+  <nav id="history" hidden></nav>
+</div>
+
+<main>
+  <div id="update" class="note" role="status" hidden></div>
+  <div id="status" role="status" hidden></div>
+  <section id="empty">
+    <h2>Rufzeichen eingeben und Enter drücken</h2>
+    <p id="emptyHint"></p>
+  </section>
+
+  <div class="card" id="solo" hidden>
+    <h1 id="soloCall"></h1>
+    <div id="soloName"></div>
+    <p id="soloNote" class="note" hidden></p>
+    <div id="soloChips" class="chips"></div>
+    <dl id="soloData"></dl>
+    <p id="soloSource" class="hint" hidden>Quelle: Rufzeichenverzeichnis der Bundesnetzagentur</p>
+  </div>
+
+  <article id="result" hidden>
+    <div id="notes"></div>
+
+    <div class="hero card">
+      <button id="photoBtn" hidden title="Bild vergrößern"><img id="photo" alt="Hauptbild"></button>
+      <div class="who">
+        <h1 id="rCall"></h1>
+        <div id="rName"></div>
+        <address id="rAddr"></address>
+        <div id="chips" class="chips"></div>
+        <div id="links"></div>
+      </div>
+    </div>
+
+    <div class="columns">
+      <div class="card mapcard">
+        <h3>Standort</h3>
+        <div id="map" tabindex="0">
+          <div id="tiles"></div>
+          <div id="marker" title="Station"></div>
+          <div class="zoom"><button id="zin" title="Vergrößern">+</button><button id="zout" title="Verkleinern">−</button><button id="zhome" title="Zur Station">◎</button></div>
+          <div class="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a></div>
+        </div>
+        <p id="noMap" hidden>QRZ liefert zu diesem Rufzeichen keine Koordinaten.</p>
+        <dl id="geo"></dl>
+      </div>
+      <div id="groups"></div>
+    </div>
+
+    <div class="card" id="bioCard">
+      <h3>Biografie <small id="bioDate"></small></h3>
+      <p id="noBio"></p>
+      <iframe id="bio" title="Biografie" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+    </div>
+  </article>
+</main>
+
+<dialog id="settings">
+  <form id="settingsForm" autocomplete="off">
+    <h2>Einstellungen</h2>
+    <label>QRZ.com-Benutzername<input id="sUser" spellcheck="false"></label>
+    <label>QRZ.com-Passwort<input id="sPass" type="password" autocomplete="new-password"></label>
+    <label class="check"><input type="checkbox" id="sShow"> Passwort anzeigen</label>
+    <label>Eigener Locator (optional, für Entfernung und Richtung)<input id="sLoc" maxlength="8" placeholder="z. B. JO31LK" spellcheck="false"></label>
+    <label>Darstellung
+      <select id="sTheme"><option value="system">Wie Windows</option><option value="light">Hell</option><option value="dark">Dunkel</option></select>
+    </label>
+    <fieldset>
+      <legend>UDP-Empfang vom Logbuch</legend>
+      <div class="row">
+        <label>Adresse<input id="sUdpAddr" maxlength="15" spellcheck="false"></label>
+        <label>Port<input id="sUdpPort" type="number" min="1" max="65535"></label>
+      </div>
+      <p class="hint">127.0.0.1 = Logbuch auf diesem PC · 0.0.0.0 = auch aus dem Netzwerk · 224.x bis 239.x = Multicast.
+      Erkannt werden WSJT-X/JTDX, ADIF und N1MM-XML. Weiterleitung und MQTT arbeiten, solange
+      im Hauptfenster „UDP-Log-Autosuche“ angehakt ist.</p>
+      <p class="hint">IP-Adresse dieses Geräts: <b id="sIPs"></b></p>
+    </fieldset>
+    <fieldset>
+      <legend>UDP-Weiterleitung</legend>
+      <label class="check"><input type="checkbox" id="sFwdOn"> Empfangene Pakete unverändert weiterleiten</label>
+      <div class="row">
+        <label>Ziel-Adresse<input id="sFwdAddr" maxlength="15" spellcheck="false"></label>
+        <label>Ziel-Port<input id="sFwdPort" type="number" min="1" max="65535"></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>MQTT</legend>
+      <label class="check"><input type="checkbox" id="sMqttOn"> Empfangene QSOs per MQTT senden</label>
+      <div class="row">
+        <label>Server<input id="sMqttHost" maxlength="253" spellcheck="false" placeholder="z. B. 192.168.1.10"></label>
+        <label>Port<input id="sMqttPort" type="number" min="1" max="65535"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="sMqttTLS"> Verschlüsselt (TLS, meist Port 8883)</label>
+      <div class="row even">
+        <label>Benutzername (optional)<input id="sMqttUser" spellcheck="false" autocomplete="off"></label>
+        <label>Passwort (optional)<input id="sMqttPass" type="password" autocomplete="new-password"></label>
+      </div>
+      <label>Topic<input id="sMqttTopic" maxlength="200" spellcheck="false"></label>
+      <p class="hint">Gesendet werden Rufzeichen, Frequenz (MHz), Betriebsart, Entfernung (km) und Mode als JSON.
+      Für die Entfernung muss oben der eigene Locator eingetragen sein.</p>
+      <button type="button" id="sMqttTest">Speichern und MQTT testen</button>
+    </fieldset>
+    <fieldset>
+      <legend>Updates</legend>
+      <label>GitHub-Repository (name/projekt)<input id="sRepo" maxlength="200" spellcheck="false" placeholder="DM2HEY/QRZ_Viewer"></label>
+      <label class="check"><input type="checkbox" id="sUpdStart"> Beim Start nach neuer Version suchen</label>
+      <div class="historyRow">
+        <button type="button" id="sUpdCheck">Speichern und nach Updates suchen</button>
+        <span id="sVersion" class="hint"></span>
+      </div>
+    </fieldset>
+    <p class="hint">Das Passwort wird mit der Windows-Verschlüsselung (DPAPI) für dein Benutzerkonto gespeichert. Für alle Daten ist bei QRZ.com ein XML-Abonnement nötig.</p>
+    <div class="historyRow">
+      <button type="button" id="sClearHistory">Verlauf löschen</button>
+      <span id="sHistoryCount" class="hint"></span>
+    </div>
+    <div id="sMsg" role="status"></div>
+    <div class="buttons">
+      <button type="button" id="sDelete" class="danger">Zugangsdaten löschen</button>
+      <span></span>
+      <button type="button" id="sClose">Schließen</button>
+      <button type="button" id="sTest">Speichern und testen</button>
+      <button type="submit" class="primary">Speichern</button>
+    </div>
+    <p class="hint dev">QRZ Viewer · Entwickler: DM2HEY</p>
+  </form>
+</dialog>
+
+<dialog id="find">
+  <form id="findForm" autocomplete="off">
+    <h2>Freitextsuche bei QRZ.com</h2>
+    <label>Suchbegriff<input id="fText" maxlength="100" required placeholder="z. B. Name, Straße, Ort oder ein Wort aus der Bio"></label>
+    <fieldset>
+      <legend>Suchen in</legend>
+      <label class="check"><input type="radio" name="fMode" value="name" checked> Name / Adresse</label>
+      <label class="check"><input type="radio" name="fMode" value="bio"> Biografie</label>
+    </fieldset>
+    <p class="hint">Die Treffer werden auf der Webseite von QRZ.com im Browser angezeigt. Dafür musst du dort angemeldet sein.
+    Ein gefundenes Rufzeichen kannst du anschließend hier abfragen.</p>
+    <div class="buttons">
+      <span></span>
+      <button type="button" id="fClose">Schließen</button>
+      <button type="submit" class="primary">Bei QRZ.com suchen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="lightbox">
+  <img id="lbImg" alt="Hauptbild">
+  <div class="buttons">
+    <span></span><a id="lbOpen" target="_blank" rel="noopener">Original öffnen</a><button id="lbClose">Schließen</button>
+  </div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
