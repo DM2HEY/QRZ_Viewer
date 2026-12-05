@@ -11,7 +11,7 @@ import org.w3c.dom.*;
 
 /** Programmlogik ohne Android-Abhängigkeiten: QRZ, BNetzA, UDP-Formate. */
 public final class Core {
-    public static final String VERSION = "0.9";
+    public static final String VERSION = "0.91";
     /** GitHub-Repository für die Updateprüfung ("name/projekt"). */
     public static final String DEFAULT_REPO = "DM2HEY/QRZ_Viewer";
     public static final String AGENT = "QRZViewerAndroid" + VERSION;
@@ -191,6 +191,18 @@ public final class Core {
     static final Pattern CELL = Pattern.compile("(?is)<td\\b[^>]*>(.*?)</td>");
 
     public static String bnetzaForm(String url, String call) throws Exception {
+        return bnetzaPost(bnetzaFields(url), call);
+    }
+
+    /** Eine Suche mit den (wiederverwendbaren) versteckten Formularfeldern. */
+    public static String bnetzaPost(Map<String, String> base, String call) throws IOException {
+        Map<String, String> fields = new LinkedHashMap<>(base);
+        fields.put("Text1", call);
+        fields.put("Bt_Suche", "Suche starten");
+        return form(fields);
+    }
+
+    public static Map<String, String> bnetzaFields(String url) throws Exception {
         String page = new String(http(url, null, BROWSER), StandardCharsets.UTF_8);
         Map<String, String> fields = new LinkedHashMap<>();
         Matcher m = INPUT.matcher(page);
@@ -201,9 +213,7 @@ public final class Core {
             if ("hidden".equalsIgnoreCase(a.get("type")) && a.containsKey("name")) fields.put(a.get("name"), unescape(get(a, "value")));
         }
         if (!fields.containsKey("__VIEWSTATE")) throw new Exception("die Suchseite der Bundesnetzagentur hat sich geändert");
-        fields.put("Text1", call);
-        fields.put("Bt_Suche", "Suche starten");
-        return form(fields);
+        return fields;
     }
 
     static final Pattern ENTITY = Pattern.compile("&(#\\d{1,6}|#[xX][0-9a-fA-F]{1,5}|[a-zA-Z]{2,6});");
@@ -254,6 +264,171 @@ public final class Core {
 
     public static Map<String, String> bnetzaCheck(String url, String call) throws Exception {
         return bnetzaResult(new String(http(url, bnetzaForm(url, call), BROWSER), StandardCharsets.UTF_8), call);
+    }
+
+
+    // ---------- Wildcard-Suche (Verzeichnis der Bundesnetzagentur) ----------
+    // Die Bundesnetzagentur kennt nur "*" als Joker für genau ein Zeichen; "*" (beliebig viele
+    // Zeichen) wird deshalb auf mehrere Abfragen verteilt.
+    public static final int WILD_MAX_RESULTS = 60, WILD_QRZ_CHECKS = 20;
+    static final String WILD_ERR_GENERAL = "Das Muster ist zu allgemein. Bitte mehr feste Zeichen oder weniger Platzhalter verwenden.";
+    static final String WILD_ERR_GERMAN = "Die Wildcard-Suche gilt für deutsche Rufzeichen (DA bis DR), z. B. DL*ABC oder DK1?? .";
+    static final String WILD_ERR_FEW = "Bitte ein Muster mit mindestens drei festen Zeichen eingeben.";
+    static final Pattern WILD_INPUT = Pattern.compile("[A-Z0-9*?]{3,13}");
+    static final Pattern GERMAN = Pattern.compile("D[A-R]\\d{1,4}[A-Z]{1,7}");
+
+    public static boolean isWildcard(String s) { return s != null && (s.indexOf('*') >= 0 || s.indexOf('?') >= 0); }
+
+    public static String wildNormalize(String q) throws Exception {
+        String p = (q == null ? "" : q.replace("Ø", "0").trim()).toUpperCase(Locale.ROOT);
+        if (!WILD_INPUT.matcher(p).matches() || p.charAt(0) != 'D'
+            || !(p.charAt(1) == '*' || p.charAt(1) == '?' || (p.charAt(1) >= 'A' && p.charAt(1) <= 'R')))
+            throw new Exception(WILD_ERR_GERMAN);
+        int fixed = 0;
+        for (char ch : p.toCharArray()) if (ch != '*' && ch != '?') fixed++;
+        if (fixed < 3) throw new Exception(WILD_ERR_FEW);
+        return p;
+    }
+
+    public static Pattern wildPattern(String p) {
+        StringBuilder b = new StringBuilder();
+        for (char ch : p.toCharArray()) b.append(ch == '*' ? ".*" : ch == '?' ? "." : String.valueOf(ch));
+        return Pattern.compile(b.toString());
+    }
+
+    static final Pattern PREFIX = Pattern.compile("D(?:[A-R](?:\\d{1,4}(?:[A-Z]{1,7})?)?)?");
+    static final String ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    static final int WILD_MAX_QUERIES = 100;
+
+    public static class WildQueries {
+        public final List<String> queries = new ArrayList<>();
+        public boolean incomplete;
+    }
+
+    /**
+     * Verteilt das Muster auf Abfragen für die Bundesnetzagentur. Deren Suche erlaubt genau einen Joker "*",
+     * der kein oder ein Zeichen ersetzt. Jedes "*" wird auf 0 bis 5 Zeichen ausgedehnt; alle Stellen bis auf
+     * die letzte unbekannte werden Zeichen für Zeichen durchprobiert.
+     */
+    public static WildQueries wildQueries(String p) throws Exception {
+        int stars = 0;
+        for (char ch : p.toCharArray()) if (ch == '*') stars++;
+        if (stars > 2) throw new Exception(WILD_ERR_GENERAL);
+        int limit = stars == 2 ? 3 : 5;
+        List<String[]> variants = new ArrayList<>(); // {Muster mit ?, Zahl der ergänzten Zeichen}
+        int[] k = new int[stars];
+        while (true) {
+            StringBuilder b = new StringBuilder();
+            int s = 0, extra = 0;
+            for (char ch : p.toCharArray()) {
+                if (ch == '*') { for (int i = 0; i < k[s]; i++) b.append('?'); extra += k[s]; s++; }
+                else b.append(ch);
+            }
+            if (b.length() >= 4 && b.length() <= 13) variants.add(new String[]{b.toString(), String.valueOf(extra)});
+            int i = stars - 1;
+            while (i >= 0 && ++k[i] > limit) { k[i] = 0; i--; }
+            if (i < 0) break;
+        }
+        if (variants.isEmpty()) throw new Exception(WILD_ERR_GERMAN);
+        Collections.sort(variants, (x, y) -> Integer.parseInt(x[1]) - Integer.parseInt(y[1])); // stabil
+        WildQueries res = new WildQueries();
+        Set<String> seen = new HashSet<>();
+        for (String[] v : variants) {
+            List<String> fresh = new ArrayList<>();
+            for (String q : wildExpand(v[0])) if (!seen.contains(q)) fresh.add(q);
+            if (res.queries.size() + fresh.size() > WILD_MAX_QUERIES) {
+                if (res.queries.isEmpty()) throw new Exception(WILD_ERR_GENERAL);
+                res.incomplete = true;
+                return res;
+            }
+            for (String q : fresh) { seen.add(q); res.queries.add(q); }
+        }
+        return res;
+    }
+
+    static List<String> wildExpand(String items) {
+        List<Integer> pos = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) if (items.charAt(i) == '?') pos.add(i);
+        List<String> out = new ArrayList<>();
+        if (pos.isEmpty()) { out.add(items); return out; }
+        wildDfs(new StringBuilder(items), pos, 0, out);
+        return out;
+    }
+
+    private static void wildDfs(StringBuilder cur, List<Integer> pos, int n, List<String> out) {
+        if (n == pos.size() - 1) {
+            cur.setCharAt(pos.get(n), '*');
+            String s = cur.toString();
+            for (String r : new String[]{"A", "1", ""})
+                if (GERMAN.matcher(s.replace("*", r)).matches()) { out.add(s); break; }
+            cur.setCharAt(pos.get(n), '?');
+            return;
+        }
+        for (char ch : ALPHABET.toCharArray()) {
+            cur.setCharAt(pos.get(n), ch);
+            if (PREFIX.matcher(cur.substring(0, pos.get(n + 1))).matches()) wildDfs(cur, pos, n + 1, out);
+        }
+        cur.setCharAt(pos.get(n), '?');
+    }
+
+    /** Alle Zeilen der Ergebnistabelle (call, class, personal, holder, location). */
+    public static List<Map<String, String>> bnetzaRows(String page) throws Exception {
+        List<Map<String, String>> rows = new ArrayList<>();
+        Matcher t = TABLE.matcher(page);
+        if (t.find()) {
+            for (String row : t.group().split("(?i)<tr\\b")) {
+                String[] cells = {"", "", "", "", ""};
+                Matcher c = CELL.matcher(row);
+                for (int i = 0; i < cells.length && c.find(); i++) cells[i] = cellText(c.group(1));
+                String call = cells[0].toUpperCase(Locale.ROOT);
+                if (GERMAN.matcher(call).matches())
+                    rows.add(map("call", call, "class", cells[1], "personal", cells[2], "holder", cells[3], "location", cells[4]));
+            }
+        }
+        if (!rows.isEmpty()) return rows;
+        if (page.replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").contains("Kein Rufzeichen zu Ihrer Abfrage gefunden")) return rows;
+        throw new Exception("unerwartete Antwort der Bundesnetzagentur");
+    }
+
+    public static class WildResult {
+        public final List<Map<String, String>> rows = new ArrayList<>();
+        public int failed;
+        public boolean incomplete;
+    }
+
+    public static WildResult bnetzaSearch(String url, String p) throws Exception {
+        WildQueries wq = wildQueries(p);
+        Pattern re = wildPattern(p);
+        final Map<String, String> base = bnetzaFields(url);
+        final WildResult res = new WildResult();
+        res.incomplete = wq.incomplete;
+        final Set<String> seen = new HashSet<>();
+        final Exception[] last = {null};
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(8);
+        try {
+            List<java.util.concurrent.Future<?>> fs = new ArrayList<>();
+            for (final String q : wq.queries) {
+                fs.add(ex.submit(() -> {
+                    try {
+                        String page = new String(http(url, bnetzaPost(base, q), BROWSER), StandardCharsets.UTF_8);
+                        List<Map<String, String>> got = bnetzaRows(page);
+                        synchronized (res) {
+                            for (Map<String, String> r : got)
+                                if (re.matcher(r.get("call")).matches() && seen.add(r.get("call"))) res.rows.add(r);
+                        }
+                    } catch (Exception e) {
+                        synchronized (res) { res.failed++; last[0] = e; }
+                    }
+                    return null;
+                }));
+            }
+            for (java.util.concurrent.Future<?> f : fs) f.get();
+        } finally {
+            ex.shutdown();
+        }
+        if (res.failed == wq.queries.size()) throw last[0];
+        Collections.sort(res.rows, (a, b) -> a.get("call").compareTo(b.get("call")));
+        return res;
     }
 
     // ---------- UDP ----------

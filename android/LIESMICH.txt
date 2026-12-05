@@ -1,5 +1,5 @@
-QRZ Viewer 0.9 für Android - Entwickler: DM2HEY
-================================================
+QRZ Viewer 0.91 für Android - Entwickler: DM2HEY
+=================================================
 Dies ist das Projekt mit Quellcode. Die APK wird damit gebaut.
 
 Zwei Varianten

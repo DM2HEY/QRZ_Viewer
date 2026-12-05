@@ -1,5 +1,5 @@
-QRZ Viewer 0.9
-==============
+QRZ Viewer 0.91
+===============
 Entwickler: DM2HEY
 
 Start
@@ -33,6 +33,15 @@ UDP-Log-Autosuche
     - N1MM-XML (contactinfo), wie ihn N1MM+ sendet
   Ein Port kann meist nur von einem Programm benutzt werden. Bei Empfang aus
   dem Netzwerk muss die Windows-Firewall den Zugriff erlauben.
+
+Neu in 0.91
+  - Wildcard-Suche: Muster wie DL*ABC (* = beliebig viele Zeichen, ? = ein
+    Zeichen) im Eingabefeld. Gesucht wird im Verzeichnis der Bundesnetzagentur
+    (deutsche Rufzeichen), die Treffer werden mit QRZ.com abgeglichen.
+  - Einstellungen in Reiter gegliedert: Allgemein, Netzwerk, Update.
+  - Neue Designs: Neon O, Konsole (Star Trek NG) und Gamer
+    (Einstellungen -> Darstellung).
+  - Neue Handbücher (deutsch und englisch).
 
 Neu in 0.9
   - UDP-Weiterleitung: empfangene Pakete unverändert an ein zweites Ziel.

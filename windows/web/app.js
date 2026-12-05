@@ -345,6 +345,8 @@ async function lookup(call) {
   call = call.trim().toUpperCase().replace(/Ø/g, "0");
   if (!call) return;
   if (busy) return;
+  if (/[*?]/.test(call)) return wildcard(call);
+  $("wild").hidden = true;
   busy = true;
   $("go").disabled = true;
   $("call").value = call;
@@ -379,6 +381,64 @@ async function lookup(call) {
     if (next && next !== call) lookup(next);
   }
 }
+/* ---------- Wildcard-Suche ---------- */
+async function wildcard(pattern) {
+  busy = true;
+  $("go").disabled = true;
+  $("call").value = pattern;
+  status(`Suche ${pattern} im Verzeichnis der Bundesnetzagentur und bei QRZ.com …`);
+  for (const id of ["result", "solo", "empty", "wild"]) $(id).hidden = true;
+  current = null;
+  bn = null;
+  placeBN();
+  try {
+    const r = await api("api/wildcard?q=" + encodeURIComponent(pattern));
+    status("");
+    renderWildcard(r);
+  } catch (e) {
+    status(e.message, true);
+    $("empty").hidden = false;
+  } finally {
+    busy = false;
+    $("go").disabled = false;
+    $("call").select();
+  }
+}
+
+function renderWildcard(r) {
+  $("wildPattern").textContent = r.pattern;
+  const rows = r.results;
+  const lines = [];
+  if (!rows.length) lines.push("Keine Treffer im Verzeichnis der Bundesnetzagentur.");
+  else lines.push(`${r.total} Treffer im Verzeichnis der Bundesnetzagentur` +
+    (r.total > rows.length ? `, angezeigt werden die ersten ${rows.length}. Bitte das Muster genauer fassen.` : "."));
+  if (rows.length && r.qrzReady) lines.push(`Bei QRZ.com abgeglichen: ${r.qrzChecked}${r.qrzChecked < rows.length ? " (die übrigen per Klick)" : ""}.`);
+  if (rows.length && !r.qrzReady) lines.push("Der Abgleich mit QRZ.com ist nicht möglich: Bitte Benutzername und Passwort in den Einstellungen eintragen.");
+  if (r.incomplete) lines.push("Rufzeichen mit sehr langen Endungen werden bei so allgemeinen Mustern nicht erfasst. Mit mehr festen Zeichen wird die Suche vollständiger.");
+  if (r.failed) lines.push("Hinweis: Ein Teil der Abfragen bei der Bundesnetzagentur ist fehlgeschlagen, die Liste kann unvollständig sein.");
+  $("wildInfo").textContent = lines.join(" ");
+  const mark = (cls, sym, title) => { const s = el("span", sym, {class: "mk " + cls, title}); return s; };
+  const qrzMark = row => ({
+    found: mark("ok", "✔", "Bei QRZ.com eingetragen" + (row.qrzName ? ": " + row.qrzName : "")),
+    missing: mark("fail", "✘", "Bei QRZ.com nicht eingetragen"),
+    unknown: mark("", "?", "Abgleich mit QRZ.com nicht möglich"),
+    skipped: mark("", "–", "Nicht abgeglichen. Beim Anklicken wird bei QRZ.com abgefragt.")
+  })[row.qrz];
+  const body = $("wildTable").tBodies[0];
+  body.replaceChildren(...rows.map(row => {
+    const tr = el("tr");
+    const b = el("button", row.call, {type: "button", class: "wcall", title: "Rufzeichen abfragen"});
+    b.onclick = () => { $("call").value = row.call; lookup(row.call); };
+    const holder = row.holder.split(";")[0].trim();
+    const td = (...c) => { const t = el("td"); t.append(...c); return t; };
+    tr.append(td(b), td(row.qrzName || holder), td(row.qrzPlace || row.location), td(row.class),
+      td(mark("ok", "✔", "Im Rufzeichenverzeichnis der Bundesnetzagentur")), td(qrzMark(row)));
+    return tr;
+  }));
+  $("wildTable").hidden = !rows.length;
+  $("wild").hidden = false;
+}
+
 $("search").onsubmit = e => { e.preventDefault(); lookup($("call").value); };
 
 /* ---------- Freitextsuche ---------- */
@@ -397,10 +457,11 @@ $("findForm").onsubmit = e => {
 
 /* ---------- Einstellungen ---------- */
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const THEMES = {light: "#ffffff", dark: "#1b212a", neono: "#17151a", startrek: "#000000", gamer: "#2a0f45"};
 function applyTheme(theme) {
-  const dark = theme === "dark" || (theme !== "light" && systemDark.matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  $("themeColor").content = dark ? "#1b212a" : "#ffffff";
+  const name = theme in THEMES ? theme : (systemDark.matches ? "dark" : "light");
+  document.documentElement.dataset.theme = name;
+  $("themeColor").content = THEMES[name];
 }
 systemDark.addEventListener("change", () => applyTheme(settings.theme));
 function showHistoryCount(n) {
@@ -452,7 +513,12 @@ async function saveSettings(remove) {
   showSettings(s);
   if (current) render(current);
 }
-$("openSettings").onclick = () => { showSettings(settings); message(""); $("settings").showModal(); };
+function showTab(name) {
+  document.querySelectorAll("#settings .tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll("#settings .tab").forEach(p => { p.hidden = p.dataset.panel !== name; });
+}
+document.querySelectorAll("#settings .tabs button").forEach(b => { b.onclick = () => showTab(b.dataset.tab); });
+$("openSettings").onclick = () => { showTab("general"); showSettings(settings); message(""); $("settings").showModal(); };
 $("sClearHistory").onclick = async () => {
   try {
     // nur den Verlauf übernehmen, nicht gespeicherte Eingaben bleiben stehen

@@ -451,6 +451,9 @@ function lookup(call) {
                         return [2 /*return*/];
                     if (busy)
                         return [2 /*return*/];
+                    if (/[*?]/.test(call))
+                        return [2 /*return*/, wildcard(call)];
+                    $("wild").hidden = true;
                     busy = true;
                     $("go").disabled = true;
                     $("call").value = call;
@@ -498,6 +501,94 @@ function lookup(call) {
         });
     });
 }
+/* ---------- Wildcard-Suche ---------- */
+function wildcard(pattern) {
+    return __awaiter(this, void 0, void 0, function () {
+        var _i, _a, id, r, e_2;
+        return __generator(this, function (_b) {
+            switch (_b.label) {
+                case 0:
+                    busy = true;
+                    $("go").disabled = true;
+                    $("call").value = pattern;
+                    status("Suche ".concat(pattern, " im Verzeichnis der Bundesnetzagentur und bei QRZ.com \u2026"));
+                    for (_i = 0, _a = ["result", "solo", "empty", "wild"]; _i < _a.length; _i++) {
+                        id = _a[_i];
+                        $(id).hidden = true;
+                    }
+                    current = null;
+                    bn = null;
+                    placeBN();
+                    _b.label = 1;
+                case 1:
+                    _b.trys.push([1, 3, 4, 5]);
+                    return [4 /*yield*/, api("api/wildcard?q=" + encodeURIComponent(pattern))];
+                case 2:
+                    r = _b.sent();
+                    status("");
+                    renderWildcard(r);
+                    return [3 /*break*/, 5];
+                case 3:
+                    e_2 = _b.sent();
+                    status(e_2.message, true);
+                    $("empty").hidden = false;
+                    return [3 /*break*/, 5];
+                case 4:
+                    busy = false;
+                    $("go").disabled = false;
+                    $("call").select();
+                    return [7 /*endfinally*/];
+                case 5: return [2 /*return*/];
+            }
+        });
+    });
+}
+function renderWildcard(r) {
+    $("wildPattern").textContent = r.pattern;
+    var rows = r.results;
+    var lines = [];
+    if (!rows.length)
+        lines.push("Keine Treffer im Verzeichnis der Bundesnetzagentur.");
+    else
+        lines.push("".concat(r.total, " Treffer im Verzeichnis der Bundesnetzagentur") +
+            (r.total > rows.length ? ", angezeigt werden die ersten ".concat(rows.length, ". Bitte das Muster genauer fassen.") : "."));
+    if (rows.length && r.qrzReady)
+        lines.push("Bei QRZ.com abgeglichen: ".concat(r.qrzChecked).concat(r.qrzChecked < rows.length ? " (die übrigen per Klick)" : "", "."));
+    if (rows.length && !r.qrzReady)
+        lines.push("Der Abgleich mit QRZ.com ist nicht möglich: Bitte Benutzername und Passwort in den Einstellungen eintragen.");
+    if (r.incomplete)
+        lines.push("Rufzeichen mit sehr langen Endungen werden bei so allgemeinen Mustern nicht erfasst. Mit mehr festen Zeichen wird die Suche vollständiger.");
+    if (r.failed)
+        lines.push("Hinweis: Ein Teil der Abfragen bei der Bundesnetzagentur ist fehlgeschlagen, die Liste kann unvollständig sein.");
+    $("wildInfo").textContent = lines.join(" ");
+    var mark = function (cls, sym, title) { var s = el("span", sym, { class: "mk " + cls, title: title }); return s; };
+    var qrzMark = function (row) { return ({
+        found: mark("ok", "✔", "Bei QRZ.com eingetragen" + (row.qrzName ? ": " + row.qrzName : "")),
+        missing: mark("fail", "✘", "Bei QRZ.com nicht eingetragen"),
+        unknown: mark("", "?", "Abgleich mit QRZ.com nicht möglich"),
+        skipped: mark("", "–", "Nicht abgeglichen. Beim Anklicken wird bei QRZ.com abgefragt.")
+    })[row.qrz]; };
+    var body = $("wildTable").tBodies[0];
+    body.replaceChildren.apply(body, rows.map(function (row) {
+        var tr = el("tr");
+        var b = el("button", row.call, { type: "button", class: "wcall", title: "Rufzeichen abfragen" });
+        b.onclick = function () { $("call").value = row.call; lookup(row.call); };
+        var holder = row.holder.split(";")[0].trim();
+        var td = function () {
+            var c = [];
+            for (var _i = 0; _i < arguments.length; _i++) {
+                c[_i] = arguments[_i];
+            }
+            var t = el("td");
+            t.append.apply(t, c);
+            return t;
+        };
+        tr.append(td(b), td(row.qrzName || holder), td(row.qrzPlace || row.location), td(row.class), td(mark("ok", "✔", "Im Rufzeichenverzeichnis der Bundesnetzagentur")), td(qrzMark(row)));
+        return tr;
+    }));
+    $("wildTable").hidden = !rows.length;
+    $("wild").hidden = false;
+}
 $("search").onsubmit = function (e) { e.preventDefault(); lookup($("call").value); };
 /* ---------- Freitextsuche ---------- */
 // Die XML-Schnittstelle kennt nur Rufzeichen. Name/Adresse und Biografie
@@ -515,10 +606,11 @@ $("findForm").onsubmit = function (e) {
 };
 /* ---------- Einstellungen ---------- */
 var systemDark = matchMedia("(prefers-color-scheme: dark)");
+var THEMES = { light: "#ffffff", dark: "#1b212a", neono: "#17151a", startrek: "#000000", gamer: "#2a0f45" };
 function applyTheme(theme) {
-    var dark = theme === "dark" || (theme !== "light" && systemDark.matches);
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-    $("themeColor").content = dark ? "#1b212a" : "#ffffff";
+    var name = theme in THEMES ? theme : (systemDark.matches ? "dark" : "light");
+    document.documentElement.dataset.theme = name;
+    $("themeColor").content = THEMES[name];
 }
 systemDark.addEventListener("change", function () { return applyTheme(settings.theme); });
 function showHistoryCount(n) {
@@ -583,9 +675,14 @@ function saveSettings(remove) {
         });
     });
 }
-$("openSettings").onclick = function () { showSettings(settings); message(""); $("settings").showModal(); };
+function showTab(name) {
+    document.querySelectorAll("#settings .tabs button").forEach(function (b) { return b.classList.toggle("active", b.dataset.tab === name); });
+    document.querySelectorAll("#settings .tab").forEach(function (p) { p.hidden = p.dataset.panel !== name; });
+}
+document.querySelectorAll("#settings .tabs button").forEach(function (b) { b.onclick = function () { return showTab(b.dataset.tab); }; });
+$("openSettings").onclick = function () { showTab("general"); showSettings(settings); message(""); $("settings").showModal(); };
 $("sClearHistory").onclick = function () { return __awaiter(void 0, void 0, void 0, function () {
-    var e_2;
+    var e_3;
     return __generator(this, function (_a) {
         switch (_a.label) {
             case 0:
@@ -599,8 +696,8 @@ $("sClearHistory").onclick = function () { return __awaiter(void 0, void 0, void
                 message("Verlauf gelöscht.");
                 return [3 /*break*/, 3];
             case 2:
-                e_2 = _a.sent();
-                message(e_2.message, true);
+                e_3 = _a.sent();
+                message(e_3.message, true);
                 return [3 /*break*/, 3];
             case 3: return [2 /*return*/];
         }
@@ -753,7 +850,7 @@ function udpStatus(text, cls) {
     $("udpState").className = cls || "";
 }
 $("udpOn").onchange = function () { return __awaiter(void 0, void 0, void 0, function () {
-    var e_3;
+    var e_4;
     return __generator(this, function (_a) {
         switch (_a.label) {
             case 0:
@@ -763,8 +860,8 @@ $("udpOn").onchange = function () { return __awaiter(void 0, void 0, void 0, fun
                 settings = _a.sent();
                 return [3 /*break*/, 3];
             case 2:
-                e_3 = _a.sent();
-                udpStatus(e_3.message, "error");
+                e_4 = _a.sent();
+                udpStatus(e_4.message, "error");
                 return [3 /*break*/, 3];
             case 3: return [2 /*return*/];
         }
@@ -789,7 +886,7 @@ function onEvent(ev) {
 }
 /* ---------- Start ---------- */
 (function () { return __awaiter(void 0, void 0, void 0, function () {
-    var s, e_4;
+    var s, e_5;
     return __generator(this, function (_a) {
         switch (_a.label) {
             case 0:
@@ -807,8 +904,8 @@ function onEvent(ev) {
                     api("api/update").then(showUpdate).catch(function () { });
                 return [3 /*break*/, 3];
             case 2:
-                e_4 = _a.sent();
-                status(e_4.message, true);
+                e_5 = _a.sent();
+                status(e_5.message, true);
                 return [3 /*break*/, 3];
             case 3: return [2 /*return*/];
         }

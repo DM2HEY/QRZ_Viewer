@@ -139,6 +139,31 @@ func (b *bnetzaClient) keep(page string) string {
 	return b.dump
 }
 
+// queryPage schickt eine Suche ab und liefert die Ergebnisseite.
+func (b *bnetzaClient) queryPage(q string) (string, error) {
+	v, err := b.form(q)
+	if err != nil {
+		return "", err
+	}
+	return b.post(v, q)
+}
+
+// post schickt die Formularfelder mit dem Suchbegriff ab (die Felder lassen sich wiederverwenden).
+func (b *bnetzaClient) post(fields url.Values, q string) (string, error) {
+	v := url.Values{}
+	for k, x := range fields {
+		v[k] = append([]string{}, x...)
+	}
+	v.Set("Text1", q)
+	req, err := http.NewRequest("POST", b.url, strings.NewReader(v.Encode()))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Referer", b.url)
+	return b.do(req)
+}
+
 // Check liefert den Eintrag zum Rufzeichen oder nil, wenn es keinen gibt.
 func (b *bnetzaClient) Check(call string) (*bnetzaData, error) {
 	b.mu.Lock()

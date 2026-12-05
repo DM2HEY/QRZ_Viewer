@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	appVersion = "0.9"
+	appVersion = "0.91"
 	// defaultRepo: GitHub-Repository für die Updateprüfung ("name/projekt").
 	defaultRepo = "DM2HEY/QRZ_Viewer"
 	agentName   = "QRZViewer" + appVersion

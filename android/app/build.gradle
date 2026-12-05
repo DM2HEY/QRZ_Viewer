@@ -1,7 +1,7 @@
 plugins { id "com.android.application" }
 
-// Dateiname der APK, z. B. QRZViewer-0.9-modern-debug.apk
-base { archivesName = "QRZViewer-0.9" }
+// Dateiname der APK, z. B. QRZViewer-0.91-modern-debug.apk
+base { archivesName = "QRZViewer-0.91" }
 
 android {
     namespace "de.ov.qrzviewer"
@@ -9,8 +9,8 @@ android {
     defaultConfig {
         applicationId "de.ov.qrzviewer"
         targetSdk 34
-        versionCode 9
-        versionName "0.9"
+        versionCode 91
+        versionName "0.91"
     }
     flavorDimensions "geraet"
     productFlavors {

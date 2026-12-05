@@ -12,7 +12,7 @@
 <header>
   <div class="brand"><img src="icon.svg" alt=""><div>QRZ Viewer<small title="Entwickler">DM2HEY</small></div></div>
   <form id="search" autocomplete="off">
-    <input id="call" placeholder="Rufzeichen, z. B. DL1ABC" maxlength="20" spellcheck="false" aria-label="Rufzeichen">
+    <input id="call" placeholder="Rufzeichen oder Muster, z. B. DL1ABC, DL*ABC" maxlength="20" spellcheck="false" aria-label="Rufzeichen">
     <button class="primary" id="go">Abfragen</button>
     <button type="button" id="openFind" title="Freitextsuche bei QRZ.com (Name, Adresse, Biografie)" aria-label="Freitextsuche bei QRZ.com">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>
@@ -34,6 +34,13 @@
     <h2>Rufzeichen eingeben und Enter drücken</h2>
     <p id="emptyHint"></p>
   </section>
+
+  <div class="card" id="wild" hidden>
+    <h3>Wildcard-Suche <small id="wildPattern"></small></h3>
+    <p id="wildInfo" class="hint"></p>
+    <table id="wildTable"><thead><tr><th>Rufzeichen</th><th>Name</th><th>Ort</th><th>Klasse</th><th>BNetzA</th><th>QRZ.com</th></tr></thead><tbody></tbody></table>
+    <p class="hint">* steht für beliebig viele Zeichen, ? für genau ein Zeichen. Gesucht wird im Verzeichnis der Bundesnetzagentur (deutsche Rufzeichen DA bis DR) und mit QRZ.com abgeglichen.</p>
+  </div>
 
   <div class="card" id="solo" hidden>
     <h1 id="soloCall"></h1>
@@ -84,13 +91,26 @@
 <dialog id="settings">
   <form id="settingsForm" autocomplete="off">
     <h2>Einstellungen</h2>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="general" class="active">Allgemein</button>
+      <button type="button" role="tab" data-tab="network">Netzwerk</button>
+      <button type="button" role="tab" data-tab="update">Update</button>
+    </div>
+    <div class="tab" data-panel="general">
     <label>QRZ.com-Benutzername<input id="sUser" spellcheck="false"></label>
     <label>QRZ.com-Passwort<input id="sPass" type="password" autocomplete="new-password"></label>
     <label class="check"><input type="checkbox" id="sShow"> Passwort anzeigen</label>
     <label>Eigener Locator (optional, für Entfernung und Richtung)<input id="sLoc" maxlength="8" placeholder="z. B. JO31LK" spellcheck="false"></label>
     <label>Darstellung
-      <select id="sTheme"><option value="system">Wie Windows</option><option value="light">Hell</option><option value="dark">Dunkel</option></select>
+      <select id="sTheme"><option value="system">Wie Windows</option><option value="light">Hell</option><option value="dark">Dunkel</option><option value="neono">Neon O</option><option value="startrek">Konsole (Star Trek NG)</option><option value="gamer">Gamer</option></select>
     </label>
+    <div class="historyRow">
+      <button type="button" id="sClearHistory">Verlauf löschen</button>
+      <span id="sHistoryCount" class="hint"></span>
+    </div>
+    <p class="hint">Das Passwort wird mit der Windows-Verschlüsselung (DPAPI) für dein Benutzerkonto gespeichert. Für alle Daten ist bei QRZ.com ein XML-Abonnement nötig.</p>
+    </div>
+    <div class="tab" data-panel="network" hidden>
     <fieldset>
       <legend>UDP-Empfang vom Logbuch</legend>
       <div class="row">
@@ -127,6 +147,8 @@
       Für die Entfernung muss oben der eigene Locator eingetragen sein.</p>
       <button type="button" id="sMqttTest">Speichern und MQTT testen</button>
     </fieldset>
+    </div>
+    <div class="tab" data-panel="update" hidden>
     <fieldset>
       <legend>Updates</legend>
       <label>GitHub-Repository (name/projekt)<input id="sRepo" maxlength="200" spellcheck="false" placeholder="DM2HEY/QRZ_Viewer"></label>
@@ -136,10 +158,6 @@
         <span id="sVersion" class="hint"></span>
       </div>
     </fieldset>
-    <p class="hint">Das Passwort wird mit der Windows-Verschlüsselung (DPAPI) für dein Benutzerkonto gespeichert. Für alle Daten ist bei QRZ.com ein XML-Abonnement nötig.</p>
-    <div class="historyRow">
-      <button type="button" id="sClearHistory">Verlauf löschen</button>
-      <span id="sHistoryCount" class="hint"></span>
     </div>
     <div id="sMsg" role="status"></div>
     <div class="buttons">

@@ -2,7 +2,7 @@
 import io, os, struct
 from PIL import Image
 
-VER = (0, 9, 0, 0)
+VER = (0, 91, 0, 0)
 
 LOGO = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo-1024.png")).convert("RGBA")
 
@@ -33,7 +33,7 @@ def version():
 
 MANIFEST = b'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-<assemblyIdentity type="win32" name="QRZViewer" version="0.9.0.0" processorArchitecture="amd64"/>
+<assemblyIdentity type="win32" name="QRZViewer" version="0.91.0.0" processorArchitecture="amd64"/>
 <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges>
 <requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo>
 <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1"><application>

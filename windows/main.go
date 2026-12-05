@@ -210,7 +210,7 @@ func (a *app) handleSettings(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "Der Locator ist ungültig (Beispiel: JO31LK).")
 		return
 	}
-	if in.Theme != "light" && in.Theme != "dark" {
+	if !validTheme(in.Theme) {
 		in.Theme = "system"
 	}
 	in.UDPAddr = strings.TrimSpace(in.UDPAddr)
@@ -741,6 +741,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/udp", a.handleUDP)
 	mux.HandleFunc("POST /api/history/clear", a.handleClearHistory)
 	mux.HandleFunc("GET /api/bnetza", a.handleBNetzA)
+	mux.HandleFunc("GET /api/wildcard", a.handleWildcard)
 	mux.HandleFunc("GET /bnetza", a.handleBNetzAPage)
 	mux.HandleFunc("GET /tile/", a.handleTile)
 	mux.HandleFunc("POST /api/mqtt/test", a.handleMQTTTest)
@@ -813,4 +814,13 @@ func main() {
 		showError(err.Error())
 		os.Exit(1)
 	}
+}
+
+// validTheme: erlaubte Designs außer "system".
+func validTheme(t string) bool {
+	switch t {
+	case "light", "dark", "neono", "startrek", "gamer":
+		return true
+	}
+	return false
 }

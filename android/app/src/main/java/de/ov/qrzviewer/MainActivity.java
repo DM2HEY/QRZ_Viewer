@@ -213,6 +213,7 @@ public class MainActivity extends Activity {
                     return new JSONObject().put("status", "unknown").put("error", String.valueOf(e.getMessage()));
                 }
             }
+            case "/api/wildcard": return wildcard(u.getQueryParameter("q"));
             case "/api/mqtt/test": {
                 try {
                     Core.Mqtt c = mqttSettings();
@@ -401,6 +402,51 @@ public class MainActivity extends Activity {
 
     private synchronized void clearHistory() {
         prefs.edit().remove("history").commit();
+    }
+
+
+    /** Wildcard-Suche: Kandidaten aus dem Verzeichnis der Bundesnetzagentur, Abgleich mit QRZ.com. */
+    private JSONObject wildcard(String q) throws Exception {
+        String p;
+        try { p = Core.wildNormalize(q); } catch (Exception e) { throw new Fail(400, e.getMessage()); }
+        Core.WildResult res;
+        try { res = Core.bnetzaSearch(Core.BNETZA, p); } catch (Exception e) { throw new Fail(502, String.valueOf(e.getMessage())); }
+        int total = res.rows.size();
+        List<Map<String, String>> rows = res.rows.subList(0, Math.min(total, Core.WILD_MAX_RESULTS));
+        boolean ready = true;
+        try { applyCredentials(); } catch (Exception e) { ready = false; }
+        final boolean useQrz = ready;
+        List<JSONObject> out = new ArrayList<>();
+        for (Map<String, String> r : rows) out.add(new JSONObject(r).put("qrz", useQrz ? "skipped" : "unknown"));
+        int checks = useQrz ? Math.min(out.size(), Core.WILD_QRZ_CHECKS) : 0;
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(3);
+        try {
+            List<java.util.concurrent.Future<?>> fs = new ArrayList<>();
+            for (int i = 0; i < checks; i++) {
+                final JSONObject o = out.get(i);
+                fs.add(ex.submit(() -> {
+                    try {
+                        Map<String, String> d = qrzLookup(o.optString("call")).callsign;
+                        o.put("qrz", "found").put("qrzName", ((Core.get(d, "fname") + " " + Core.get(d, "name")).trim()));
+                        StringBuilder place = new StringBuilder(Core.get(d, "addr2"));
+                        if (!Core.get(d, "country").isEmpty()) place.append(place.length() > 0 ? ", " : "").append(Core.get(d, "country"));
+                        if (place.length() > 0) o.put("qrzPlace", place.toString());
+                    } catch (Core.NotFound e) {
+                        try { o.put("qrz", "missing"); } catch (JSONException ignored) { }
+                    } catch (Exception e) {
+                        try { o.put("qrz", "unknown"); } catch (JSONException ignored) { }
+                    }
+                    return null;
+                }));
+            }
+            for (java.util.concurrent.Future<?> f : fs) f.get();
+        } finally {
+            ex.shutdown();
+        }
+        JSONArray arr = new JSONArray();
+        for (JSONObject o : out) arr.put(o);
+        return new JSONObject().put("pattern", p).put("results", arr).put("total", total)
+            .put("failed", res.failed).put("incomplete", res.incomplete).put("qrzReady", useQrz).put("qrzChecked", checks);
     }
 
     private JSONObject lookup(String call) throws Exception {
